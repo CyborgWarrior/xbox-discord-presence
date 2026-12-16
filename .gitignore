@@ -1,0 +1,24 @@
+# Local user secrets, OAuth/XSTS tokens, caches & diagnostic logs (NEVER commit!)
+xbox_rpc_settings.json
+xbox_rpc_settings.json.*
+discord_app_cache.json
+*.bak
+*.tmp
+*.log
+*.log.*
+
+# Compiled binaries & build artifacts (upload standalone .exe via GitHub Releases)
+*.exe
+*.dll
+*.pdb
+SHA256SUMS.txt
+bin/
+obj/
+publish_out/
+
+# IDE & OS files
+.vs/
+*.user
+*.suo
+Thumbs.db
+Desktop.ini

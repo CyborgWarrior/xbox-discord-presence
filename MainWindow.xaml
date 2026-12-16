@@ -1,0 +1,672 @@
+﻿<Window x:Class="XboxDiscordPresence.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Xbox Discord Presence for Discord"
+        Icon="pack://application:,,,/xbox-discord-presence;component/app.ico"
+        Width="1120" Height="740"
+        MinWidth="960" MinHeight="640"
+        WindowStartupLocation="CenterScreen"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        TextOptions.TextFormattingMode="Ideal"
+        RenderOptions.BitmapScalingMode="HighQuality"
+        Background="#0D1014"
+        Foreground="#F3F4F6">
+
+    <Grid Margin="16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- COMPACT TOP HEADER BAR -->
+        <Border Grid.Row="0" x:Name="HeaderAccentBorder" Background="#151921" CornerRadius="10" Padding="14,10"
+                BorderBrush="#242C38" BorderThickness="1" Margin="0,0,0,14">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <Image Grid.Column="0" Width="40" Height="40" Margin="0,0,12,0" VerticalAlignment="Center"
+                       RenderOptions.BitmapScalingMode="HighQuality">
+                    <Image.Source>
+                        <BitmapImage UriSource="pack://application:,,,/xbox-discord-presence;component/app_logo.png" DecodePixelWidth="96"/>
+                    </Image.Source>
+                </Image>
+
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="0,0,14,0">
+                    <WrapPanel VerticalAlignment="Center">
+                        <TextBlock Text="Xbox Discord Presence" FontSize="17" FontWeight="Bold" Foreground="White" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <Border x:Name="AuthPillBorder" Background="#14532D" CornerRadius="10" Padding="9,2.5" VerticalAlignment="Center" Margin="0,0,7,0">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse x:Name="AuthStatusDot" Width="6.5" Height="6.5" Fill="#4ADE80" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="AuthStatusTitle" Text="Xbox Live" FontSize="11" FontWeight="SemiBold" Foreground="#4ADE80"/>
+                            </StackPanel>
+                        </Border>
+                        <Border x:Name="DiscordPillBorder" Background="#1E293B" CornerRadius="10" Padding="9,2.5"
+                                VerticalAlignment="Center" ToolTip="Connecting to Discord desktop client...">
+                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                <Ellipse x:Name="DiscordStatusDot" Width="6.5" Height="6.5" Fill="#60A5FA" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="DiscordStatusText" Text="Discord: Connecting..." FontSize="11" FontWeight="SemiBold" Foreground="#93C5FD"/>
+                            </StackPanel>
+                        </Border>
+                    </WrapPanel>
+                    <TextBlock x:Name="AuthStatusSubtitle" Text="Direct Xbox Live API • Auto-refresh active"
+                               FontSize="11.5" Foreground="#9CA3AF" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                </StackPanel>
+
+                <!-- Always-Accessible Primary Actions -->
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button x:Name="StartStopBtn" Content="▶  Start" Style="{StaticResource PrimaryBtn}"
+                            MinWidth="112" Click="StartStopBtn_Click" Margin="0,0,8,0"/>
+                    <Button x:Name="ForceRefreshBtn" Content="Refresh" Style="{StaticResource SecondaryBtn}"
+                            Click="ForceRefreshBtn_Click" Margin="0,0,8,0"/>
+                    <Button x:Name="XboxSignInBtn" Content="Sign In" Style="{StaticResource SecondaryBtn}"
+                            Click="XboxSignInBtn_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- MAIN WORKSPACE: Tabbed Left Control Panel + Live Right Dashboard -->
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="420"/>
+                <ColumnDefinition Width="14"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- LEFT PANEL: Clean 2-Tab Navigation -->
+            <Border Grid.Column="0" Background="#151921" CornerRadius="10" BorderBrush="#242C38" BorderThickness="1" Padding="14">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Segmented Tab Bar -->
+                    <Border Grid.Row="0" Background="#0E1217" BorderBrush="#232A36" BorderThickness="1" CornerRadius="8" Padding="3" Margin="0,0,0,14">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="TabStatsBtn" Grid.Column="0" Content="Presence &amp; Stats" Style="{StaticResource TabSwitchBtn}"
+                                    Background="#1F2937" Foreground="White" Click="TabStatsBtn_Click"/>
+                            <Button x:Name="TabSetupBtn" Grid.Column="1" Content="Account &amp; Setup" Style="{StaticResource TabSwitchBtn}"
+                                    Click="TabSetupBtn_Click"/>
+                        </Grid>
+                    </Border>
+
+                    <!-- TAB 1: PRESENCE & STATS (Everyday Controls) -->
+                    <ScrollViewer x:Name="StatsTabView" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="0,0,4,0">
+                            <!-- Card 1: Watcher & Trigger -->
+                            <Border Background="#10141A" BorderBrush="#222936" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="WATCHER" FontSize="10.5" FontWeight="Bold" Foreground="#4ADE80" Margin="0,0,0,10"/>
+
+                                    <TextBlock Text="Game Filter" FontSize="11.5" Foreground="#9CA3AF" Margin="0,0,0,5"/>
+                                    <ComboBox x:Name="AutoTriggerCombo" SelectedIndex="0" Margin="0,0,0,12" SelectionChanged="SettingsCombo_SelectionChanged">
+                                        <ComboBoxItem Content="All Xbox Games" Tag="All"/>
+                                    </ComboBox>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="10"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Refresh Rate" FontSize="11.5" Foreground="#9CA3AF" Margin="0,0,0,5"/>
+                                            <ComboBox x:Name="PollIntervalCombo" SelectedIndex="1" SelectionChanged="SettingsCombo_SelectionChanged">
+                                                <ComboBoxItem Content="5 seconds" Tag="5"/>
+                                                <ComboBoxItem Content="10 seconds" Tag="10"/>
+                                                <ComboBoxItem Content="15 seconds" Tag="15"/>
+                                                <ComboBoxItem Content="30 seconds" Tag="30"/>
+                                            </ComboBox>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="Device" FontSize="11.5" Foreground="#9CA3AF" Margin="0,0,0,5"/>
+                                            <ComboBox x:Name="DeviceCombo" SelectedIndex="0" SelectionChanged="SettingsCombo_SelectionChanged">
+                                                <ComboBoxItem Content="Auto" Tag="Auto"/>
+                                                <ComboBoxItem Content="Xbox Series X|S" Tag="Scarlett"/>
+                                                <ComboBoxItem Content="Xbox One" Tag="XboxOne"/>
+                                                <ComboBoxItem Content="Xbox 360" Tag="Xbox360"/>
+                                                <ComboBoxItem Content="Windows PC" Tag="WindowsOneCore"/>
+                                                <ComboBoxItem Content="Cloud Gaming" Tag="Web"/>
+                                            </ComboBox>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <Border Height="1" Background="#1F2633" Margin="0,12,0,10"/>
+
+                                    <CheckBox x:Name="AdaptiveIdlePollingCheck" IsChecked="True" Margin="0,0,0,8"
+                                              Checked="SettingsCheck_Changed" Unchecked="SettingsCheck_Changed">
+                                        <StackPanel>
+                                            <TextBlock Text="Smart idle polling" Foreground="#E5E7EB" TextWrapping="Wrap"/>
+                                            <TextBlock Text="Slows to 15s on Home &amp; 30s when Xbox is offline" FontSize="10.5" Foreground="#6B7280"/>
+                                        </StackPanel>
+                                    </CheckBox>
+
+                                    <CheckBox x:Name="IgnoreMediaAppsCheck" IsChecked="False"
+                                              Checked="WatcherFilter_Changed" Unchecked="WatcherFilter_Changed">
+                                        <StackPanel>
+                                            <TextBlock Text="Ignore media &amp; utility apps" Foreground="#E5E7EB" TextWrapping="Wrap"/>
+                                            <TextBlock Text="Skip YouTube, Netflix, Spotify, Edge, Store, etc." FontSize="10.5" Foreground="#6B7280"/>
+                                        </StackPanel>
+                                    </CheckBox>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Card 2: Live Xbox Stats Display & Toggles -->
+                            <Border Background="#10141A" BorderBrush="#222936" BorderThickness="1" CornerRadius="8" Padding="13">
+                                <StackPanel>
+                                    <TextBlock Text="LIVE XBOX STATS ON DISCORD" FontSize="10.5" FontWeight="Bold" Foreground="#4ADE80" Margin="0,0,0,10"/>
+
+                                    <TextBlock Text="Stats Placement" FontSize="11.5" Foreground="#9CA3AF" Margin="0,0,0,5"/>
+                                    <ComboBox x:Name="StatsPlacementCombo" SelectedIndex="1" Margin="0,0,0,14" SelectionChanged="StatsSetting_Changed">
+                                        <ComboBoxItem Content="Third Line (Under Mission)" Tag="ThirdLine"/>
+                                        <ComboBoxItem Content="Hover Tooltip Only (Cover Art)" Tag="HoverTooltip"/>
+                                        <ComboBoxItem Content="Both (Third Line + Hover Tooltip)" Tag="Both"/>
+                                        <ComboBoxItem Content="Off (Hide Stats)" Tag="None"/>
+                                    </ComboBox>
+
+                                    <CheckBox x:Name="StatPrimaryHeroCheck" IsChecked="True" Margin="0,0,0,8"
+                                              Checked="StatsSetting_Changed" Unchecked="StatsSetting_Changed">
+                                        <StackPanel>
+                                            <TextBlock Text="Primary Progress / Story %" Foreground="#F3F4F6" TextWrapping="Wrap"/>
+                                            <TextBlock Text="e.g. Story 47.5%" FontSize="10.5" Foreground="#6B7280"/>
+                                        </StackPanel>
+                                    </CheckBox>
+
+                                    <CheckBox x:Name="StatHoursPlayedCheck" IsChecked="True" Margin="0,0,0,8"
+                                              Checked="StatsSetting_Changed" Unchecked="StatsSetting_Changed">
+                                        <StackPanel>
+                                            <TextBlock Text="Total Hours Played" Foreground="#F3F4F6" TextWrapping="Wrap"/>
+                                            <TextBlock Text="e.g. 60.2h played" FontSize="10.5" Foreground="#6B7280"/>
+                                        </StackPanel>
+                                    </CheckBox>
+
+                                    <CheckBox x:Name="StatAchievementsCheck" IsChecked="True" Margin="0,0,0,8"
+                                              Checked="StatsSetting_Changed" Unchecked="StatsSetting_Changed">
+                                        <StackPanel>
+                                            <TextBlock Text="Gamerscore &amp; Achievements" Foreground="#F3F4F6" TextWrapping="Wrap"/>
+                                            <TextBlock Text="e.g. 100/1000G (7🏆)" FontSize="10.5" Foreground="#6B7280"/>
+                                        </StackPanel>
+                                    </CheckBox>
+
+                                    <CheckBox x:Name="StatDeviceNameCheck" IsChecked="False" Margin="0,0,0,8"
+                                              Checked="StatsSetting_Changed" Unchecked="StatsSetting_Changed">
+                                        <StackPanel>
+                                            <TextBlock Text="Include Console Name in Stats" Foreground="#E5E7EB" TextWrapping="Wrap"/>
+                                            <TextBlock Text="e.g. Xbox Series X|S" FontSize="10.5" Foreground="#6B7280"/>
+                                        </StackPanel>
+                                    </CheckBox>
+
+                                    <CheckBox x:Name="StatExtraHeroCheck" IsChecked="False" Margin="0,0,0,8"
+                                              Checked="StatsSetting_Changed" Unchecked="StatsSetting_Changed">
+                                        <StackPanel>
+                                            <TextBlock Text="Extra Game Hero Stats" Foreground="#E5E7EB" TextWrapping="Wrap"/>
+                                            <TextBlock Text="e.g. Discovered % • Challenges %" FontSize="10.5" Foreground="#6B7280"/>
+                                        </StackPanel>
+                                    </CheckBox>
+
+                                    <CheckBox x:Name="StatLatestAchievementCheck" IsChecked="False" Margin="0,0,0,6"
+                                              Checked="StatsSetting_Changed" Unchecked="StatsSetting_Changed">
+                                        <StackPanel>
+                                            <TextBlock Text="Latest Unlocked Achievement" Foreground="#E5E7EB" TextWrapping="Wrap"/>
+                                            <TextBlock Text="Shows your newest unlocked achievement" FontSize="10.5" Foreground="#6B7280"/>
+                                        </StackPanel>
+                                    </CheckBox>
+
+                                    <TextBlock Text="Note: Available stats, percentages, and activity details depend on what each game publishes to Xbox Live — not every title supports all stats."
+                                               FontSize="10.5" Foreground="#6B7280" TextWrapping="Wrap" Margin="0,2,0,10"/>
+
+                                    <Border Height="1" Background="#1F2633" Margin="0,2,0,10"/>
+
+                                    <TextBlock Text="DISCORD BUTTONS (MAX 2)" FontSize="10.5" FontWeight="Bold" Foreground="#4ADE80" Margin="0,0,0,8"/>
+
+                                    <TextBlock Text="Button 1" FontSize="11.5" Foreground="#9CA3AF" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="Button1Combo" SelectedIndex="1" Margin="0,0,0,8" SelectionChanged="ButtonConfig_Changed">
+                                        <ComboBoxItem Content="Off" Tag="None"/>
+                                        <ComboBoxItem Content="Xbox Store Page" Tag="XboxStore"/>
+                                        <ComboBoxItem Content="Publisher Website" Tag="PublisherWebsite"/>
+                                        <ComboBoxItem Content="Xbox Profile" Tag="XboxProfile"/>
+                                        <ComboBoxItem Content="TrueAchievements" Tag="TrueAchievements"/>
+                                        <ComboBoxItem Content="Xbox Clips (GamerDVR)" Tag="XboxClips"/>
+                                        <ComboBoxItem Content="Custom Link..." Tag="Custom"/>
+                                    </ComboBox>
+
+                                    <Grid x:Name="Button1CustomPanel" Visibility="Collapsed" Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="2*"/>
+                                            <ColumnDefinition Width="8"/>
+                                            <ColumnDefinition Width="3*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Label (max 32)" FontSize="10.5" Foreground="#6B7280" Margin="0,0,0,3"/>
+                                            <TextBox x:Name="Button1LabelBox" Style="{StaticResource DarkTextBox}" MaxLength="32"
+                                                     ToolTip="Button text shown on Discord (e.g. Watch Live)" LostFocus="ButtonCustom_LostFocus"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="URL (https://...)" FontSize="10.5" Foreground="#6B7280" Margin="0,0,0,3"/>
+                                            <TextBox x:Name="Button1UrlBox" Style="{StaticResource DarkTextBox}"
+                                                     ToolTip="Full link (e.g. https://twitch.tv/yourname)" LostFocus="ButtonCustom_LostFocus"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <TextBlock Text="Button 2" FontSize="11.5" Foreground="#9CA3AF" Margin="0,0,0,4"/>
+                                    <ComboBox x:Name="Button2Combo" SelectedIndex="0" Margin="0,0,0,8" SelectionChanged="ButtonConfig_Changed">
+                                        <ComboBoxItem Content="Off" Tag="None"/>
+                                        <ComboBoxItem Content="Xbox Store Page" Tag="XboxStore"/>
+                                        <ComboBoxItem Content="Publisher Website" Tag="PublisherWebsite"/>
+                                        <ComboBoxItem Content="Xbox Profile" Tag="XboxProfile"/>
+                                        <ComboBoxItem Content="TrueAchievements" Tag="TrueAchievements"/>
+                                        <ComboBoxItem Content="Xbox Clips (GamerDVR)" Tag="XboxClips"/>
+                                        <ComboBoxItem Content="Custom Link..." Tag="Custom"/>
+                                    </ComboBox>
+
+                                    <Grid x:Name="Button2CustomPanel" Visibility="Collapsed" Margin="0,0,0,4">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="2*"/>
+                                            <ColumnDefinition Width="8"/>
+                                            <ColumnDefinition Width="3*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Label (max 32)" FontSize="10.5" Foreground="#6B7280" Margin="0,0,0,3"/>
+                                            <TextBox x:Name="Button2LabelBox" Style="{StaticResource DarkTextBox}" MaxLength="32"
+                                                     ToolTip="Button text shown on Discord (e.g. Join Discord)" LostFocus="ButtonCustom_LostFocus"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="URL (https://...)" FontSize="10.5" Foreground="#6B7280" Margin="0,0,0,3"/>
+                                            <TextBox x:Name="Button2UrlBox" Style="{StaticResource DarkTextBox}"
+                                                     ToolTip="Full link (e.g. https://discord.gg/...)" LostFocus="ButtonCustom_LostFocus"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <TextBlock Text="Note: Discord only displays RPC buttons to other users (they are hidden when viewing your own profile)."
+                                               FontSize="10.5" Foreground="#6B7280" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+
+                    <!-- TAB 2: ACCOUNT & SETUP (Rarely Changed Options) -->
+                    <ScrollViewer x:Name="SetupTabView" Grid.Row="1" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <StackPanel Margin="0,0,4,0">
+                            <!-- Account Info Card -->
+                            <Border Background="#10141A" BorderBrush="#222936" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="XBOX ACCOUNT" FontSize="10.5" FontWeight="Bold" Foreground="#4ADE80" Margin="0,0,0,10"/>
+
+                                    <Grid Margin="0,0,0,10">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="10"/>
+                                            <ColumnDefinition Width="*"/>
+                                        </Grid.ColumnDefinitions>
+                                        <StackPanel Grid.Column="0">
+                                            <TextBlock Text="Gamertag" FontSize="11.5" Foreground="#9CA3AF" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="GamertagBox" Style="{StaticResource DarkTextBox}" LostFocus="AccountBox_LostFocus"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2">
+                                            <TextBlock Text="XUID" FontSize="11.5" Foreground="#9CA3AF" Margin="0,0,0,4"/>
+                                            <TextBox x:Name="XuidBox" Style="{StaticResource DarkTextBox}" LostFocus="AccountBox_LostFocus"/>
+                                        </StackPanel>
+                                    </Grid>
+
+                                    <TextBlock x:Name="LocalCacheBannerText" Text="Local Windows Xbox App cache detected"
+                                               FontSize="11" Foreground="#9CA3AF" TextWrapping="Wrap" Margin="0,0,0,10"/>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="8"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="SyncLocalAppBtn" Grid.Column="0" Content="Re-scan Xbox Cache" Style="{StaticResource SecondaryBtn}"
+                                                Click="SyncLocalAppBtn_Click"/>
+                                        <Button x:Name="SignOutBtn" Grid.Column="2" Content="Sign Out" Style="{StaticResource DangerBtn}"
+                                                Click="SignOutBtn_Click"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Artwork & App Behavior Card -->
+                            <Border Background="#10141A" BorderBrush="#222936" BorderThickness="1" CornerRadius="8" Padding="13" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock Text="ARTWORK &amp; BEHAVIOR" FontSize="10.5" FontWeight="Bold" Foreground="#4ADE80" Margin="0,0,0,10"/>
+
+                                    <TextBlock Text="Game Artwork Source" FontSize="11.5" Foreground="#9CA3AF" Margin="0,0,0,5"/>
+                                    <ComboBox x:Name="ImageSourceCombo" SelectedIndex="0" Margin="0,0,0,10" SelectionChanged="SettingsCombo_SelectionChanged">
+                                        <ComboBoxItem Content="Auto (Store API + Xbox Cache + Games List + SGDB)" Tag="Auto"/>
+                                        <ComboBoxItem Content="Microsoft Store Official API" Tag="XboxOfficial"/>
+                                        <ComboBoxItem Content="Local Windows Xbox App Cache" Tag="LocalXboxCache"/>
+                                        <ComboBoxItem Content="Games List.json (Community DB)" Tag="GamesListJson"/>
+                                        <ComboBoxItem Content="SteamGridDB (1024x1024)" Tag="SteamGridDB"/>
+                                    </ComboBox>
+
+                                    <TextBlock Text="SteamGridDB API Key (Optional)" FontSize="11.5" Foreground="#9CA3AF" Margin="0,0,0,4"/>
+                                    <Border x:Name="SgdbInputBorder" Background="#11151B" BorderThickness="1"
+                                            CornerRadius="6" Margin="0,0,0,12" SnapsToDevicePixels="True"
+                                            ToolTip="Optional: Only needed if you want SteamGridDB artwork fallback">
+                                        <Border.Style>
+                                            <Style TargetType="Border">
+                                                <Setter Property="BorderBrush" Value="#2A3240"/>
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True">
+                                                        <Setter Property="BorderBrush" Value="#475569"/>
+                                                    </Trigger>
+                                                    <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                                        <Setter Property="BorderBrush" Value="#22C55E"/>
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </Border.Style>
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <PasswordBox x:Name="SgdbApiKeyPasswordBox" Grid.Column="0"
+                                                         Background="Transparent" Foreground="#F3F4F6" CaretBrush="#4ADE80"
+                                                         BorderThickness="0" Padding="10,7,4,7" FontSize="12.5"
+                                                         VerticalContentAlignment="Center"
+                                                         LostFocus="SgdbApiKeyBox_LostFocus"/>
+                                            <TextBox x:Name="SgdbApiKeyBox" Grid.Column="0" Visibility="Collapsed"
+                                                     Background="Transparent" Foreground="#F3F4F6" CaretBrush="#4ADE80"
+                                                     BorderThickness="0" Padding="10,7,4,7" FontSize="12.5"
+                                                     VerticalContentAlignment="Center"
+                                                     LostFocus="SgdbApiKeyBox_LostFocus"/>
+                                            <Button x:Name="ToggleSgdbKeyBtn" Grid.Column="1" Width="34" Height="30"
+                                                    Background="Transparent" BorderThickness="0" Cursor="Hand"
+                                                    VerticalAlignment="Center" Margin="0,0,2,0"
+                                                    ToolTip="Show API key" Click="ToggleSgdbKeyBtn_Click">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Border x:Name="EyeBd" Background="Transparent" CornerRadius="5">
+                                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                        </Border>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="EyeBd" Property="Background" Value="#1F2633"/>
+                                                            </Trigger>
+                                                            <Trigger Property="IsPressed" Value="True">
+                                                                <Setter TargetName="EyeBd" Property="Background" Value="#2A3240"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                                <Grid Width="16" Height="16">
+                                                    <Viewbox x:Name="EyeOnIcon" Width="15" Height="15" Visibility="Visible">
+                                                        <Canvas Width="24" Height="24">
+                                                            <Path Data="M 1 12 C 3.8 7 7.6 4.5 12 4.5 C 16.4 4.5 20.2 7 23 12 C 20.2 17 16.4 19.5 12 19.5 C 7.6 19.5 3.8 17 1 12 Z"
+                                                                  Stroke="#9CA3AF" StrokeThickness="2" StrokeLineJoin="Round"/>
+                                                            <Ellipse Canvas.Left="9" Canvas.Top="9" Width="6" Height="6"
+                                                                     Stroke="#9CA3AF" StrokeThickness="2"/>
+                                                        </Canvas>
+                                                    </Viewbox>
+                                                    <Viewbox x:Name="EyeOffIcon" Width="15" Height="15" Visibility="Collapsed">
+                                                        <Canvas Width="24" Height="24">
+                                                            <Path Data="M 1 12 C 3.8 7 7.6 4.5 12 4.5 C 16.4 4.5 20.2 7 23 12 C 20.2 17 16.4 19.5 12 19.5 C 7.6 19.5 3.8 17 1 12 Z"
+                                                                  Stroke="#4ADE80" StrokeThickness="2" StrokeLineJoin="Round" Opacity="0.75"/>
+                                                            <Path Data="M 3 3 L 21 21"
+                                                                  Stroke="#4ADE80" StrokeThickness="2.2" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+                                                        </Canvas>
+                                                    </Viewbox>
+                                                </Grid>
+                                            </Button>
+                                        </Grid>
+                                    </Border>
+
+                                    <CheckBox x:Name="LocalPcDetectCheck" IsChecked="True" Margin="0,0,0,10"
+                                              Checked="SettingsCheck_Changed" Unchecked="SettingsCheck_Changed">
+                                        <StackPanel>
+                                            <TextBlock Text="Detect local PC Xbox / Game Pass games" Foreground="#E5E7EB" TextWrapping="Wrap"/>
+                                            <TextBlock Text="Ready for PC Game Pass &amp; GTA VI on PC" FontSize="10.5" Foreground="#6B7280"/>
+                                        </StackPanel>
+                                    </CheckBox>
+
+                                    <CheckBox x:Name="QuietModeCheck" IsChecked="True" Margin="0,0,0,10"
+                                              Checked="SettingsCheck_Changed" Unchecked="SettingsCheck_Changed">
+                                        <TextBlock Text="Start watching automatically on app launch" Foreground="#E5E7EB" TextWrapping="Wrap"/>
+                                    </CheckBox>
+
+                                    <CheckBox x:Name="MinimizeToTrayCheck" IsChecked="True" Margin="0,0,0,10"
+                                              Checked="MinimizeToTrayCheck_Changed" Unchecked="MinimizeToTrayCheck_Changed">
+                                        <StackPanel>
+                                            <TextBlock Text="Minimize &amp; close to System Tray" Foreground="#E5E7EB" TextWrapping="Wrap"/>
+                                            <TextBlock Text="Stay out of taskbar; right-click tray icon to exit" FontSize="10.5" Foreground="#6B7280"/>
+                                        </StackPanel>
+                                    </CheckBox>
+
+                                    <CheckBox x:Name="StartWithWindowsCheck" IsChecked="False"
+                                              Checked="StartWithWindowsCheck_Changed" Unchecked="StartWithWindowsCheck_Changed">
+                                        <TextBlock Text="Launch automatically when Windows starts" Foreground="#E5E7EB" TextWrapping="Wrap"/>
+                                    </CheckBox>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Manual Preview / Override Card -->
+                            <Border Background="#10141A" BorderBrush="#222936" BorderThickness="1" CornerRadius="8" Padding="13">
+                                <StackPanel>
+                                    <TextBlock Text="MANUAL TEST / PREVIEW" FontSize="10.5" FontWeight="Bold" Foreground="#38BDF8" Margin="0,0,0,6"/>
+                                    <TextBlock Text="Test any cached Xbox App game on Discord right now:" FontSize="11" Foreground="#9CA3AF" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                    <ComboBox x:Name="LocalGamesCombo" Margin="0,0,0,10"/>
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="8"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+                                        <Button x:Name="TestLocalGameBtn" Grid.Column="0" Content="Broadcast to Discord"
+                                                Style="{StaticResource SecondaryBtn}" Click="TestLocalGameBtn_Click"/>
+                                        <Button x:Name="ClearPresenceBtn" Grid.Column="2" Content="Clear RPC"
+                                                Style="{StaticResource SecondaryBtn}" Click="ClearPresenceBtn_Click"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <!-- RIGHT PANEL: Live Profile, Discord Preview Card & Activity Log -->
+            <Grid Grid.Column="2">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <!-- PROFILE + DISCORD PREVIEW CARD -->
+                <Border Grid.Row="0" Background="#151921" CornerRadius="10" BorderBrush="#242C38" BorderThickness="1"
+                        ClipToBounds="True" Margin="0,0,0,14">
+                    <Grid>
+                        <!-- Soft Hero Artwork Backdrop -->
+                        <Grid Height="155" VerticalAlignment="Top" Background="#101714">
+                            <Image x:Name="HeroBackgroundImage" Stretch="UniformToFill" Opacity="0.34" RenderOptions.BitmapScalingMode="HighQuality"/>
+                            <Border>
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                        <GradientStop Color="#200D1014" Offset="0"/>
+                                        <GradientStop Color="#FF151921" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            </Border>
+                        </Grid>
+
+                        <StackPanel Margin="20,18,20,18">
+                            <!-- Xbox Profile Row -->
+                            <Grid Margin="0,0,0,16">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <Grid Grid.Column="0" Width="60" Height="60" Margin="0,0,14,0" VerticalAlignment="Center">
+                                    <Ellipse Width="60" Height="60" Fill="#1E242E"/>
+                                    <Image x:Name="GamerpicImage" Width="56" Height="56" Stretch="UniformToFill"
+                                           RenderOptions.BitmapScalingMode="HighQuality">
+                                        <Image.Clip>
+                                            <EllipseGeometry Center="28,28" RadiusX="28" RadiusY="28"/>
+                                        </Image.Clip>
+                                    </Image>
+                                    <Ellipse Width="60" Height="60" Stroke="#16A34A" StrokeThickness="2.2" IsHitTestVisible="False"/>
+                                </Grid>
+
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <WrapPanel VerticalAlignment="Center">
+                                        <TextBlock x:Name="ProfileGamertagText" Text="Xbox Player" FontSize="20" FontWeight="Bold"
+                                                   Foreground="White" VerticalAlignment="Center" Margin="0,0,10,2"/>
+                                        <Border x:Name="OnlineBadge" Background="#1E242E" CornerRadius="10" Padding="9,2.5"
+                                                VerticalAlignment="Center" Margin="0,0,0,2">
+                                            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Ellipse x:Name="OnlineStatusDot" Width="6.5" Height="6.5" Fill="#9CA3AF" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="OnlineBadgeText" Text="Ready" FontSize="11" FontWeight="SemiBold" Foreground="#CBD5E1"/>
+                                            </StackPanel>
+                                        </Border>
+                                    </WrapPanel>
+                                    <TextBlock x:Name="ProfileSubText" Text="Sign in with Xbox Live to load Gamerscore and live presence"
+                                               FontSize="12" Foreground="#D1D5DB" Margin="0,4,0,0" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <!-- Authentic Discord Profile Activity Preview -->
+                            <Border x:Name="PreviewCardBorder" Background="#111214" BorderBrush="#2B2D31" BorderThickness="1" CornerRadius="10" Padding="16">
+                                <StackPanel>
+                                    <TextBlock x:Name="PreviewActivityHeaderText" Text="Playing" FontSize="12" FontWeight="SemiBold"
+                                               Foreground="#DBDEE1" Margin="0,0,0,10"/>
+
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <!-- Cover Art + Circular X|S Cutout Badge (Matches Discord 1:1) -->
+                                        <Grid Grid.Column="0" Width="88" Height="88" Margin="0,0,16,0" VerticalAlignment="Center">
+                                            <Grid x:Name="GameIconHoverBorder" Width="88" Height="88" ToolTip="Hover tooltip preview">
+                                                <Border CornerRadius="10" Background="#1E1F22"/>
+                                                <Image x:Name="GameIconImage" Width="88" Height="88" Stretch="UniformToFill"
+                                                       RenderOptions.BitmapScalingMode="HighQuality">
+                                                    <Image.Clip>
+                                                        <RectangleGeometry Rect="0,0,88,88" RadiusX="10" RadiusY="10"/>
+                                                    </Image.Clip>
+                                                </Image>
+                                                <Border CornerRadius="10" BorderBrush="#2B2D31" BorderThickness="1" IsHitTestVisible="False"/>
+                                            </Grid>
+                                            <Grid x:Name="SmallDeviceHoverBorder" Width="34" Height="34"
+                                                  HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-6,-6"
+                                                  ToolTip="Playing on Xbox Series X|S">
+                                                <Ellipse Width="34" Height="34" Fill="#111214"/>
+                                                <Ellipse Width="26" Height="26" Fill="#1E242E"/>
+                                                <TextBlock x:Name="DeviceBadgeShortText" Text="X|S" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           FontWeight="Bold" FontSize="9.5" Foreground="White"/>
+                                                <Image x:Name="SmallDeviceIconImage" Width="26" Height="26" Stretch="UniformToFill"
+                                                       RenderOptions.BitmapScalingMode="HighQuality">
+                                                    <Image.Clip>
+                                                        <EllipseGeometry Center="13,13" RadiusX="13" RadiusY="13"/>
+                                                    </Image.Clip>
+                                                </Image>
+                                            </Grid>
+                                        </Grid>
+
+                                        <!-- Discord Card Text Stack -->
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <TextBlock x:Name="PreviewGameTitleText" Text="Waiting for active Xbox game..."
+                                                       FontSize="16" FontWeight="Bold" Foreground="White" TextWrapping="Wrap"/>
+                                            <TextBlock x:Name="PreviewDetailsText" Text="Click Start or wait for your Xbox game to launch"
+                                                       FontSize="13" Foreground="#DBDEE1" Margin="0,3,0,0" TextWrapping="Wrap"/>
+                                            <TextBlock x:Name="PreviewStateText" Text=""
+                                                       FontSize="12.5" Foreground="#B5BAC1" Margin="0,2,0,0" TextWrapping="Wrap" Visibility="Collapsed"/>
+
+                                            <!-- Live Ticking Discord Elapsed Timer -->
+                                            <StackPanel x:Name="PreviewTimerPanel" Orientation="Horizontal" Margin="0,5,0,0" Visibility="Collapsed">
+                                                <TextBlock Text="🎮 " FontSize="12" Foreground="#22C55E" VerticalAlignment="Center"/>
+                                                <TextBlock x:Name="PreviewElapsedText" Text="00:00" FontSize="12.5" FontWeight="SemiBold"
+                                                           Foreground="#22C55E" VerticalAlignment="Center"/>
+                                            </StackPanel>
+
+                                            <Border x:Name="PreviewTooltipChip" Background="#181D26" BorderBrush="#2A3446" BorderThickness="1"
+                                                    CornerRadius="5" Padding="8,3" Margin="0,7,0,0" HorizontalAlignment="Left" Visibility="Collapsed">
+                                                <TextBlock x:Name="PreviewHoverTooltipText" Text="" FontSize="11" Foreground="#93C5FD" TextWrapping="Wrap"/>
+                                            </Border>
+                                        </StackPanel>
+
+                                        <!-- Discord Action Buttons (Up to 2) -->
+                                        <StackPanel Grid.Column="2" VerticalAlignment="Center" Margin="12,0,0,0">
+                                            <Button x:Name="PreviewButton1Btn" Content="View on Xbox Store ↗"
+                                                    Visibility="Collapsed"
+                                                    Style="{StaticResource SecondaryBtn}" Click="PreviewButton1Btn_Click"/>
+                                            <Button x:Name="PreviewButton2Btn" Content="Xbox Profile ↗"
+                                                    Visibility="Collapsed" Margin="0,6,0,0"
+                                                    Style="{StaticResource SecondaryBtn}" Click="PreviewButton2Btn_Click"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- ACTIVITY LOG (Virtualized) -->
+                <Border Grid.Row="1" Background="#151921" CornerRadius="10" Padding="14" BorderBrush="#242C38" BorderThickness="1">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+                        <Grid Grid.Row="0" Margin="0,0,0,8">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="ACTIVITY LOG" FontSize="11" FontWeight="Bold" Foreground="#4ADE80" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" x:Name="PollCounterText" Text="Polls: 0"
+                                       FontSize="11" Foreground="#6B7280" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <Button Grid.Column="2" x:Name="OpenLogBtn" Content="Open Log" Click="OpenLogBtn_Click"
+                                    ToolTip="Open the rolling xbox_rpc.log diagnostic file"
+                                    Style="{StaticResource SecondaryBtn}" Padding="9,3" FontSize="11" Margin="0,0,6,0"/>
+                            <Button Grid.Column="3" Content="Clear" Click="ClearLogBtn_Click"
+                                    Style="{StaticResource SecondaryBtn}" Padding="9,3" FontSize="11"/>
+                        </Grid>
+                        <ListBox x:Name="ActivityLogList" Grid.Row="1"
+                                 Background="#0E1116" Foreground="#CBD5E1" BorderBrush="#222936" BorderThickness="1"
+                                 VirtualizingStackPanel.IsVirtualizing="True"
+                                 VirtualizingStackPanel.VirtualizationMode="Recycling"
+                                 ScrollViewer.CanContentScroll="True"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                 FontFamily="Consolas" FontSize="11.5" Padding="6">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap" Margin="0,1.5"/>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                    </Grid>
+                </Border>
+            </Grid>
+        </Grid>
+
+        <!-- CLEAN FOOTER BAR -->
+        <Border Grid.Row="2" Background="#151921" CornerRadius="8" Padding="14,7" Margin="0,12,0,0" BorderBrush="#242C38" BorderThickness="1">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="16"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" x:Name="FooterStatusText" Text="Ready."
+                           FontSize="11.5" Foreground="#9CA3AF" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                <TextBlock Grid.Column="2" x:Name="FooterMetaText" Text="Direct Xbox Live API"
+                           FontSize="11" Foreground="#6B7280" VerticalAlignment="Center"/>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>
