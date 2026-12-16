@@ -142,7 +142,7 @@ namespace XboxDiscordPresence.Services
             return Convert.ToHexString(hash);
         }
 
-        public static string GetAuthorizationUrl(bool forceAccountSelection = false)
+        public static string GetAuthorizationUrl(bool forceAccountSelection = false, OAuthSignInRequest? request = null)
         {
             string url = $"https://login.live.com/oauth20_authorize.srf" +
                          $"?client_id={OfficialXboxClientId}" +
@@ -153,6 +153,9 @@ namespace XboxDiscordPresence.Services
 
             if (forceAccountSelection)
                 url += "&prompt=select_account";
+
+            if (request != null)
+                url += $"&state={request.State}&code_challenge={request.CodeChallenge}&code_challenge_method=S256";
 
             return url;
         }
@@ -343,6 +346,7 @@ namespace XboxDiscordPresence.Services
             string code,
             AppSettings settings,
             SettingsService settingsService,
+            string? codeVerifier = null,
             CancellationToken cancellationToken = default)
         {
             ObjectDisposedException.ThrowIf(!TryEnterLockOperation(), this);
@@ -368,6 +372,8 @@ namespace XboxDiscordPresence.Services
                     ["redirect_uri"] = OfficialRedirectUri,
                     ["scope"] = OfficialScope
                 };
+                if (!string.IsNullOrEmpty(codeVerifier))
+                    form["code_verifier"] = codeVerifier;
 
                 bool committed = await RequestOAuthTokenLockedAsync(
                     form,

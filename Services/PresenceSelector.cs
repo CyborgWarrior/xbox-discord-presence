@@ -13,7 +13,8 @@ namespace XboxDiscordPresence.Services
         public static (XboxDevicePresence? Device, XboxTitlePresence? Title, string? IgnoredMediaApp) SelectBestDeviceAndTitle(
             XboxUserPresenceResult presence,
             string selectedDeviceType,
-            bool ignoreMediaApps)
+            bool ignoreMediaApps,
+            ISet<string>? excludedTitleKeys = null)
         {
             if (presence.Devices == null || presence.Devices.Count == 0)
                 return (null, null, null);
@@ -28,18 +29,29 @@ namespace XboxDiscordPresence.Services
 
             string? firstIgnoredMedia = null;
 
+            bool IsCandidate(XboxTitlePresence t) =>
+                !string.IsNullOrWhiteSpace(t.Name) &&
+                !IsDashboardTitle(t.Name) &&
+                excludedTitleKeys?.Contains(TitleKey(t)) != true;
+
+            bool IsForeground(XboxTitlePresence t) =>
+                string.Equals(t.State, "Active", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(t.Placement, "Background", StringComparison.OrdinalIgnoreCase);
+
+            // A foreground game on any device beats a background app on an earlier one
             foreach (var device in candidateDevices)
             {
-                var activeGame = device.Titles
-                    .Where(t => string.Equals(t.State, "Active", StringComparison.OrdinalIgnoreCase) &&
-                                !string.Equals(t.Placement, "Background", StringComparison.OrdinalIgnoreCase) &&
-                                !string.IsNullOrWhiteSpace(t.Name) &&
-                                !IsDashboardTitle(t.Name))
-                    .FirstOrDefault();
+                var foreground = device.Titles.FirstOrDefault(t =>
+                    IsCandidate(t) && IsForeground(t) &&
+                    !(ignoreMediaApps && ArtworkResolverService.IsMediaOrUtilityApp(t.Name)));
+                if (foreground != null)
+                    return (device, foreground, null);
+            }
 
-                activeGame ??= device.Titles
-                    .Where(t => !string.IsNullOrWhiteSpace(t.Name) && !IsDashboardTitle(t.Name))
-                    .FirstOrDefault();
+            foreach (var device in candidateDevices)
+            {
+                var activeGame = device.Titles.FirstOrDefault(t => IsCandidate(t) && IsForeground(t))
+                                 ?? device.Titles.FirstOrDefault(IsCandidate);
 
                 if (activeGame != null)
                 {
@@ -54,6 +66,9 @@ namespace XboxDiscordPresence.Services
 
             return (null, null, firstIgnoredMedia);
         }
+
+        public static string TitleKey(XboxTitlePresence title) =>
+            string.IsNullOrWhiteSpace(title.TitleId) ? title.Name : title.TitleId;
 
         public static bool IsDashboardTitle(string name)
         {

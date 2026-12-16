@@ -193,7 +193,8 @@ namespace XboxDiscordPresence.Services
             // 2. Local Windows Xbox App Cache (AsyncCache.db — instant, 0 network)
             if (mode == "LocalXboxCache" || (mode == "Auto" && !HasCompleteArtwork()))
             {
-                var localArt = TryGetFromLocalXboxCache(titleId, titleName);
+                // SQLite read: keep it off the caller's (UI) thread
+                var localArt = await Task.Run(() => TryGetFromLocalXboxCache(titleId, titleName), cancellationToken).ConfigureAwait(false);
                 if (localArt != null)
                 {
                     MergeArtwork(result, localArt, "Local Windows Xbox App Cache");

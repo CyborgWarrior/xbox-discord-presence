@@ -88,6 +88,7 @@ flowchart LR
 | Minimize & close to System Tray | Closing the window keeps the app running; exit from the tray icon |
 | Launch when Windows starts | Adds the app to your Windows startup programs |
 | Manual Test / Preview | Send a cached game to Discord to check the connection |
+| Clear RPC | Remove your status and keep the current game hidden until you start another, stop it, or click **Refresh** or **Start** |
 
 ## Privacy and security
 

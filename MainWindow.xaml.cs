@@ -369,6 +369,7 @@ namespace XboxDiscordPresence
                     _ = RunUiActionSafeAsync(() =>
                     {
                         _discordManager.ForceReconnect();
+                        _pollCoordinator.LiftManualClear();
                         return RequestPollOrQueueAsync(forceDiscordResend: true);
                     }, "TrayRefresh"));
                 _trayService.ClearPresenceRequested += () => Dispatcher.BeginInvoke(() =>
@@ -390,7 +391,9 @@ namespace XboxDiscordPresence
         {
             await RunUiActionSafeAsync(async () =>
             {
-                _settings = _settingsService.Load(_localReader);
+                // No Xbox cache read here: RefreshLocalXboxAppSummaryAsync below reads it off the UI thread
+                // and fills in a missing gamertag or XUID.
+                _settings = _settingsService.Load();
                 _effectivePollDelaySeconds = Math.Max(5, _settings.PollIntervalSeconds);
 
                 CompleteInitialUiPopulation();
@@ -994,7 +997,7 @@ namespace XboxDiscordPresence
                         string previousXuid = _settings.ReadLocked(s => s.Xuid);
                         FooterStatusText.Text = "Completing Xbox Live authentication...";
                         Log("Authenticating directly with Xbox Live...");
-                        await _xboxClient.ExchangeAuthCodeAsync(loginWin.ExtractedAuthCode, _settings, _settingsService, ShutdownToken);
+                        await _xboxClient.ExchangeAuthCodeAsync(loginWin.ExtractedAuthCode, _settings, _settingsService, loginWin.CodeVerifier, ShutdownToken);
 
                         string newXuid = _settings.ReadLocked(s => s.Xuid);
                         bool switchedAccount = !string.IsNullOrWhiteSpace(previousXuid) &&
@@ -1144,6 +1147,7 @@ namespace XboxDiscordPresence
             {
                 SaveUiToSettings();
                 _discordManager.ForceReconnect();
+                _pollCoordinator.LiftManualClear();
                 await RequestPollOrQueueAsync(forceDiscordResend: true);
             }, "ForceRefresh");
         }
@@ -1222,7 +1226,8 @@ namespace XboxDiscordPresence
                     getPresenceAsync: (xuid, ct) => _xboxClient.GetPresenceAsync(xuid, _settings, _settingsService, ct),
                     detectLocalPcGameAsync: ct => Task.Run(() => _localReader.DetectRunningLocalXboxGame(), ct),
                     cancellationToken,
-                    onStageChanged: stage => Volatile.Write(ref currentStage, stage));
+                    onStageChanged: stage => Volatile.Write(ref currentStage, stage),
+                    isNonGameAsync: IsStoreNonGameAsync);
 
                 if (cycle.Outcome == PollOutcomeKind.StaleOrCanceled || IsPollStale(expectedGeneration, cancellationToken))
                 {
@@ -1313,6 +1318,10 @@ namespace XboxDiscordPresence
                     case PollOutcomeKind.PendingIdleConfirmation:
                         // Single-poll Xbox Live Offline/Idle blip while a console game was active:
                         // keep current UI & Discord presence intact and re-check quickly on the next base interval.
+                        break;
+
+                    case PollOutcomeKind.HeldAfterManualClear:
+                        // The user cleared this game: leave Discord and the dashboard as they are
                         break;
 
                     case PollOutcomeKind.PreservedActiveCloudDuringOutage:
@@ -1424,6 +1433,21 @@ namespace XboxDiscordPresence
                     Log($"Poll error: {ex.Message}", deduplicateConsecutive: true, writeToFile: false);
                     FooterStatusText.Text = $"Poll warning: {ex.Message}";
                 }
+            }
+        }
+
+        private async Task<bool> IsStoreNonGameAsync(XboxTitlePresence title, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var artwork = await _artworkResolver.ResolveArtworkAsync(title.TitleId, title.Name, _settings, cancellationToken);
+                return artwork.ActivityType != 1;
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                // A failed lookup must not look like a cloud outage; treat the title as a game
+                _logger.Warn("Poll", $"Non-game lookup failed: {ex.Message}");
+                return false;
             }
         }
 
@@ -1759,12 +1783,15 @@ namespace XboxDiscordPresence
         private void ClearPresenceBtn_Click(object sender, RoutedEventArgs e)
         {
             _monitoringController.BumpGeneration();
+            _pollCoordinator.HoldCurrentTitle();
             _discordManager.ClearPresence();
             StopPreviewTimer();
             ClearActivePresenceState();
             SetOnlineBadge("Cleared", BadgeVisualState.Idle);
             ShowPreviewStatusCard("Discord Rich Presence Cleared", "Ready", clearArtwork: true);
-            FooterStatusText.Text = "Cleared Discord Rich Presence.";
+            FooterStatusText.Text = IsMonitoring
+                ? "Cleared Discord Rich Presence — stays off until the game changes."
+                : "Cleared Discord Rich Presence.";
             _trayService?.UpdateStatus("Cleared", IsMonitoring);
             Log("Cleared Discord Rich Presence manually.");
         }

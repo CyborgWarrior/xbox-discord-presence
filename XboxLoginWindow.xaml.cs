@@ -12,10 +12,12 @@ namespace XboxDiscordPresence
     public partial class XboxLoginWindow : Window
     {
         private readonly bool _forceAccountSelection;
+        private readonly OAuthSignInRequest _request = OAuthSignInRequest.Create();
         private bool _isClosed;
         private bool _codeExtracted;
 
         public string? ExtractedAuthCode { get; private set; }
+        public string CodeVerifier => _request.CodeVerifier;
 
         public XboxLoginWindow(bool forceAccountSelection = false)
         {
@@ -75,7 +77,7 @@ namespace XboxDiscordPresence
                 }
 
                 WebViewStatusText.Visibility = Visibility.Collapsed;
-                AuthWebView.Source = new Uri(XboxLiveDirectClient.GetAuthorizationUrl(_forceAccountSelection));
+                AuthWebView.Source = new Uri(XboxLiveDirectClient.GetAuthorizationUrl(_forceAccountSelection, _request));
             }
             catch (Exception ex)
             {
@@ -107,7 +109,7 @@ namespace XboxDiscordPresence
             if (_isClosed || _codeExtracted)
                 return false;
 
-            string? code = TryParseAuthCode(input, allowRawCode);
+            string? code = TryParseAuthCode(input, allowRawCode, _request.State);
             if (string.IsNullOrWhiteSpace(code))
                 return false;
 
@@ -128,9 +130,10 @@ namespace XboxDiscordPresence
         /// <summary>
         /// Extracts an OAuth2 authorization code from the exact official Microsoft desktop OAuth redirect URL
         /// (https://login.live.com/oauth20_desktop.srf?code=...) or, when allowRawCode is true for manual paste,
-        /// a query fragment or raw code string.
+        /// a query fragment or raw code string. When expectedState is given, a URL or fragment must carry it.
+        /// A raw code has no state; PKCE is what ties it to this sign-in.
         /// </summary>
-        public static string? TryParseAuthCode(string? input, bool allowRawCode)
+        public static string? TryParseAuthCode(string? input, bool allowRawCode, string? expectedState = null)
         {
             if (string.IsNullOrWhiteSpace(input))
                 return null;
@@ -151,6 +154,9 @@ namespace XboxDiscordPresence
                     return null;
 
                 var query = HttpUtility.ParseQueryString(uri.Query);
+                if (expectedState != null && !string.Equals(query["state"], expectedState, StringComparison.Ordinal))
+                    return null;
+
                 string code = (query["code"] ?? "").Trim();
                 return string.IsNullOrWhiteSpace(code) ? null : code;
             }
@@ -163,6 +169,9 @@ namespace XboxDiscordPresence
             {
                 string queryPart = trimmed.StartsWith('?') ? trimmed : "?" + trimmed;
                 var query = HttpUtility.ParseQueryString(queryPart);
+                if (expectedState != null && !string.Equals(query["state"], expectedState, StringComparison.Ordinal))
+                    return null;
+
                 string code = (query["code"] ?? "").Trim();
                 return string.IsNullOrWhiteSpace(code) ? null : code;
             }
@@ -182,7 +191,7 @@ namespace XboxDiscordPresence
         {
             try
             {
-                string authUrl = XboxLiveDirectClient.GetAuthorizationUrl(_forceAccountSelection);
+                string authUrl = XboxLiveDirectClient.GetAuthorizationUrl(_forceAccountSelection, _request);
                 if (!SharedHttp.IsHttpOrHttpsUri(authUrl, out var parsed) || parsed == null)
                     return;
 
@@ -204,7 +213,7 @@ namespace XboxDiscordPresence
             if (!TryAcceptAuthCode(input, allowRawCode: true))
             {
                 MessageBox.Show(
-                    "Please paste the full redirected URL containing '?code=...' (or the raw code string).",
+                    "Please paste the full redirected URL containing '?code=...' (or the raw code string) from a sign-in started in this window.",
                     "Invalid Redirect URL",
                     MessageBoxButton.OK,
                     MessageBoxImage.Warning);

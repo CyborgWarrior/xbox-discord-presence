@@ -17,7 +17,8 @@ namespace XboxDiscordPresence.Services
         PendingIdleConfirmation,
         PreservedActiveCloudDuringOutage,
         TransientOutageIdle,
-        ClearedIdle
+        ClearedIdle,
+        HeldAfterManualClear
     }
 
     public sealed class PollCycleResult
@@ -63,6 +64,9 @@ namespace XboxDiscordPresence.Services
         private int _consecutiveTransientErrors;
         private int _consecutiveCloudIdlePolls;
         private bool _wasNetworkOffline;
+        private string? _lastBroadcastKey;
+        private string? _clearedKey; // game the user cleared; stays hidden until it changes or stops
+        private int _idlePollsSinceCleared;
 
         public int ConsecutiveTransientErrors => _consecutiveTransientErrors;
         public bool WasNetworkOffline => _wasNetworkOffline;
@@ -72,6 +76,21 @@ namespace XboxDiscordPresence.Services
             _consecutiveTransientErrors = 0;
             _consecutiveCloudIdlePolls = 0;
             _wasNetworkOffline = false;
+            LiftManualClear();
+            _lastBroadcastKey = null;
+        }
+
+        /// <summary>Keeps the game last broadcast off Discord until a different game starts or it stops.</summary>
+        public void HoldCurrentTitle()
+        {
+            _clearedKey = _lastBroadcastKey;
+            _idlePollsSinceCleared = 0;
+        }
+
+        public void LiftManualClear()
+        {
+            _clearedKey = null;
+            _idlePollsSinceCleared = 0;
         }
 
         public static bool IsTransientNetworkException(Exception ex)
@@ -101,7 +120,8 @@ namespace XboxDiscordPresence.Services
             Func<string, CancellationToken, Task<PresenceFetchResult>> getPresenceAsync,
             Func<CancellationToken, Task<XboxTitlePresence?>> detectLocalPcGameAsync,
             CancellationToken cancellationToken,
-            Action<string>? onStageChanged = null)
+            Action<string>? onStageChanged = null,
+            Func<XboxTitlePresence, CancellationToken, Task<bool>>? isNonGameAsync = null)
         {
             if (isStale())
                 return StaleResult(10);
@@ -220,6 +240,26 @@ namespace XboxDiscordPresence.Services
                                 var (cloudDevice, cloudTitle, ignoredApp) =
                                     PresenceSelector.SelectBestDeviceAndTitle(presence, cfg.SelectedDevice, cfg.IgnoreMediaApps);
 
+                                // Some apps are only known to be non-games after a Store lookup. Drop them here,
+                                // so another title or a local PC game can take their place.
+                                if (cfg.IgnoreMediaApps && isNonGameAsync != null)
+                                {
+                                    var excluded = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                                    string? firstNonGame = null;
+                                    while (cloudTitle != null && await isNonGameAsync(cloudTitle, cancellationToken))
+                                    {
+                                        firstNonGame ??= cloudTitle.Name;
+                                        if (!excluded.Add(PresenceSelector.TitleKey(cloudTitle)))
+                                            break;
+                                        (cloudDevice, cloudTitle, ignoredApp) = PresenceSelector.SelectBestDeviceAndTitle(
+                                            presence, cfg.SelectedDevice, cfg.IgnoreMediaApps, excluded);
+                                    }
+                                    if (cloudTitle == null)
+                                        ignoredApp ??= firstNonGame;
+                                    if (isStale())
+                                        return StaleResult(cfg.BaseInterval);
+                                }
+
                                 if (cloudTitle != null && cloudDevice != null)
                                 {
                                     activeDevice = cloudDevice;
@@ -331,6 +371,10 @@ namespace XboxDiscordPresence.Services
                     if (hadCloudTransientOutage)
                         pausedDelay = Math.Max(pausedDelay, cloudRetrySeconds);
 
+                    // A different game started, even though the filter hides it: the manual clear is over
+                    if (!string.Equals(string.IsNullOrWhiteSpace(activeTitle.TitleId) ? activeTitle.Name : activeTitle.TitleId, _clearedKey, StringComparison.OrdinalIgnoreCase))
+                        LiftManualClear();
+
                     return new PollCycleResult
                     {
                         Outcome = PollOutcomeKind.PausedByGameFilter,
@@ -355,6 +399,29 @@ namespace XboxDiscordPresence.Services
                         LocalDetectedTitle = localDetectedTitle
                     };
                 }
+
+                string titleKey = string.IsNullOrWhiteSpace(activeTitle.TitleId) ? activeTitle.Name : activeTitle.TitleId;
+                if (string.Equals(titleKey, _clearedKey, StringComparison.OrdinalIgnoreCase))
+                {
+                    _idlePollsSinceCleared = 0;
+                    return new PollCycleResult
+                    {
+                        Outcome = PollOutcomeKind.HeldAfterManualClear,
+                        NextPollDelaySeconds = hadCloudTransientOutage ? Math.Max(cfg.BaseInterval, cloudRetrySeconds) : cfg.BaseInterval,
+                        UpdateAuthBannerTo = updateAuthBannerTo,
+                        IsAuthed = isAuthed,
+                        RecoveredFromOffline = recoveredFromOffline,
+                        AuthStatusMessage = authStatusMessage,
+                        DiscoveredDevices = discoveredDevices,
+                        CloudDiagnosticSummary = cloudSummary,
+                        CloudElapsedMs = cloudElapsedMs,
+                        LocalScanElapsedMs = localScanElapsedMs,
+                        LocalDetectedTitle = localDetectedTitle
+                    };
+                }
+
+                LiftManualClear();
+                _lastBroadcastKey = titleKey;
 
                 // Preserve cloud retry backoff during a cloud outage so 429/503 endpoints are not hammered
                 // while local PC Rich Presence broadcasts cleanly.
@@ -459,6 +526,13 @@ namespace XboxDiscordPresence.Services
                     LocalScanElapsedMs = localScanElapsedMs,
                     LocalDetectedTitle = localDetectedTitle
                 };
+            }
+
+            // A single idle blip must not undo a manual clear: require the usual confirmation first
+            if (_clearedKey == null || ++_idlePollsSinceCleared >= ConsecutiveCloudIdlePollsBeforeClear)
+            {
+                LiftManualClear();
+                _lastBroadcastKey = null;
             }
 
             _consecutiveCloudIdlePolls = 0;
